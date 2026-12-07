@@ -115,7 +115,10 @@ contract SsdlabToken is ERC721, AccessControl, Scoring {
         override(ERC721, AccessControl, TrustRating)
         returns (bool)
     {
-        return super.supportsInterface(interfaceId);
+        // TrustRating terminates the super chain, so query each parent explicitly.
+        return ERC721.supportsInterface(interfaceId)
+            || AccessControl.supportsInterface(interfaceId)
+            || TrustRating.supportsInterface(interfaceId);
     }
 
     // Ether受信時の処理

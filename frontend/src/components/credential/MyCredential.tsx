@@ -46,18 +46,25 @@ const MyCredential = (props: MyCredentialProps) => {
 
     // 会員証を発行する
     try {
-      await issueCredential(wallet, credentialContractAddress, inputUserName);
+      const issued = await issueCredential(wallet, credentialContractAddress, inputUserName);
+      setCredential(issued);
       setCredentialStatus("会員証の発行完了");
     } catch (error) {
       console.error("会員証の発行に失敗:", error);
       setCredentialStatus("会員証の発行に失敗");
       return;
     }
-    await initCredential();
+    try {
+      await initCredential();
+    } catch (error) {
+      console.error("会員証の再取得に失敗:", error);
+    }
   }
 
   useEffect(() => {
-    initCredential();
+    initCredential().catch(error => {
+      console.error("会員証の取得に失敗:", error);
+    });
   }, [wallet]);
 
   return (
@@ -88,7 +95,7 @@ const MyCredential = (props: MyCredentialProps) => {
       <Flex direction="column" className="mt-3" hidden={credentialStatus !== "会員証の発行完了"}>
         <Text size="sm" color="dimmed">会員証 {credential?.tokenId}</Text>
         <Text size="sm" color="dimmed">ユーザー名: {credential?.userName}</Text>
-        {credential?.trustScore !== 0.0 && <Text size="sm" color="dimmed">信用スコア: {credential?.trustScore}</Text>}
+        {credential && credential.trustScore !== 0.0 && <Text size="sm" color="dimmed">信用スコア: {credential?.trustScore}</Text>}
       </Flex>
       <Alert title="会員証が発行されていません" color="yellow" className="mt-4" hidden={credentialStatus === "会員証の発行完了"}>
         会員証を発行することでありがトークンを受け取りやすくなります

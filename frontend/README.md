@@ -265,3 +265,48 @@ IPFS_HOSTNAMEとCIDは自身の環境に合わせて変更する
     - [ethers.js Getting Started](https://docs.ethers.org/v6/getting-started/)
 - react, https://ja.react.dev/
 - mantine ui, https://ui.mantine.dev/
+
+### 管理NFT
+
+`/managed-nfts` を利用するには、ウォレットの接続先と同じネットワークに
+`contracts/ignition/modules/middleware.ts` を使って Middleware をデプロイし、
+`frontend/.env.local` に発行されたアドレスを設定します。
+
+```dotenv
+VITE_MIDDLEWARE_ADDRESS=
+VITE_MANAGED_IPFS_RPC_URL=http://localhost:5001
+VITE_MANAGED_IPFS_GATEWAY=http://localhost:8080
+```
+
+ブラウザからKubo RPCとゲートウェイへアクセスできる環境で、フロントエンドを
+HTTPSまたはlocalhostで開いてください。送信記録は同じブラウザのローカルストレージに
+保存されます。削除後に表示されるUnpin保留のCIDは、共有参照の確認後に解除します。
+
+CID参照管理を使うには、新しいABIに対応したMiddlewareをデプロイします。
+更新・削除はNFTのバージョンをチェーン上で再検証します。Unpin保留欄には、
+このコントラクトに登録されたメタデータ・画像CIDの現在参照数と履歴参照数が表示されます。
+更新前のバージョンは保持対象として数えます。参照数がゼロでもUnpinは自動実行しません。
+
+### Besuで予約する管理NFT
+
+DApps内での待機・排他と、Besuに記録した状態を使う補償を検証する場合は
+`contracts/ignition/modules/managedMiddleware.ts` で `ManagedMiddleware` をデプロイします。
+`ManagedMiddlewareModule.ipfsScope` は、使用するKuboの `/api/v0/id` が返す `ID` を文字列として
+`ethers.id(ID)` でハッシュした値です。`contracts/ignition/modules/middleware.ts` に
+`10.203.92.63:5001` の値を既定値として設定しています。
+
+```bash
+npx hardhat ignition deploy ignition/modules/managedMiddleware.ts --network besu
+```
+
+フロントエンドの `VITE_MIDDLEWARE_ADDRESS`、`VITE_MANAGED_IPFS_RPC_URL`、
+`VITE_MANAGED_IPFS_GATEWAY` を設定します。共用Kuboでも利用できます。
+管理版は画像やメタデータのCIDを直接pinせず、このDApps専用のDAGルートを再帰pinします。
+自動補償で解除するのはこのルートのみです。既存の直接pinや別コントラクト用のルートは保持します。
+`VITE_MANAGED_IPFS_EXCLUSIVE` の設定は不要です。監視用データベースや共有ワーカーは使いません。
+従来の `Middleware` アドレスは保留方式で使えます。
+
+Kuboの解除応答が失われた場合は、古い解除要求がまだ実行中の可能性があるため、同じCIDの
+再登録を止めたまま画面に表示します。ブラウザの実行記録を失ってもBesu上の有効な要求を
+同じウォレットから参照できます。未保存の画像ファイル本体や、Kubo操作の応答を失った事実を
+チェーンだけから完全に復元することはできないため、確認できない操作は保留します。

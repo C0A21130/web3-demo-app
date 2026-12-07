@@ -9,6 +9,49 @@
 
 ## セットアップ
 
+### Besu プライベートネットワークへの接続
+
+`hardhat.config.ts` の `besu` は `http://10.203.92.101:8545` に接続する。
+RPC が別のポート・パスで公開されている場合は `BESU_RPC_URL` で変更する。
+Besu のチェーン ID は `2018`（`0x7e2`）を指定する。
+Hardhat は接続先のチェーン ID と設定が一致することを検証する。
+フロントエンドは RPC からチェーン ID を自動取得するため、固定値の変更は不要。
+`docs/blockchain/` の genesis・起動手順は Quorum 用（`1337`）であり、Besu には使用しない。
+コンパイル対象は `paris` に固定し、Shanghai 未対応ノードで使用できない
+`PUSH0` 命令（`Invalid opcode: 0x5f`）の生成を避ける。
+
+Node.js は Hardhat 3 が対応する 22.10.0 以降を使用する。
+
+```bash
+cd contracts
+npm ci
+export BESU_RPC_URL=http://10.203.92.101:8545
+
+# デプロイ用アカウントの秘密鍵を入力する（0x付き。画面・履歴に残さない）
+read -rsp 'Besu private key: ' BESU_PRIVATE_KEY; echo
+export BESU_PRIVATE_KEY
+
+npx hardhat ignition deploy ignition/modules/besu.ts --network besu
+unset BESU_PRIVATE_KEY
+```
+
+`besu.ts` はデプロイするアカウントを両コントラクトの管理者に設定する。
+デプロイ用アカウントには、ノードのガス設定に応じた残高と、
+アカウント許可リストが有効な場合は送信権限が必要となる。
+秘密鍵はソースコードに記載しない。上記手順はシェルの環境変数を使用し、
+`.env` ファイルの自動読み込みは行わない。
+
+接続確認は、ノードに到達できる環境から以下を実行する。
+
+```bash
+curl -H 'Content-Type: application/json' \
+  --data '{"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}' \
+  "${BESU_RPC_URL:-http://10.203.92.101:8545}"
+```
+
+接続できない場合は RPC のポート、ネットワーク/VPN、Besu の HTTP RPC 公開設定を確認する。
+フロントエンドの RPC URL・チェーン ID・デプロイ済みアドレスは別途設定が必要となる。
+
 ### テストの実行
 
 [Hardhat Test](https://hardhat.org/tutorial/testing-contracts) を活用することでスマートコントラクトの動作検証が可能である。
@@ -225,3 +268,41 @@ describe("課題2", function () {
 - ethres, [https://docs.ethers.org/v6/](https://docs.ethers.org/v6/)
 - hardhat, [https://hardhat.org/](https://hardhat.org/)
 - Hardhat - Gas statistics for your test runs、[https://hardhat.org/docs/guides/testing/gas-statistics](https://hardhat.org/docs/guides/testing/gas-statistics)
+
+### DatabaseTransaction / Middleware の移植
+
+`../web3-demo-app/contracts/contracts/databaseTransaction.sol.bak` を
+`contracts/databaseTransaction.sol` としてコピーし、`middleware.sol` もコピーした。
+Solidity の処理と ABI はコピー元を維持し、既存の Besu 用 `paris` 設定でコンパイルする。
+コピー元の Hardhat 2 テストは、このプロジェクトの Hardhat 3 接続 API に変更した。
+
+上記の Besu 接続用環境変数を設定して、必要なコントラクトを個別にデプロイする。
+
+```bash
+npx hardhat ignition deploy ignition/modules/databaseTransaction.ts --network besu
+```
+
+### Middleware と ManagedMiddleware のデプロイ
+
+`contracts` ディレクトリからIgnitionを実行する。直接操作版の
+`Middleware` は削除確定後にUnpin要求イベントを発行する。
+補償とUnpinの照合を行う `ManagedMiddleware` には、接続するKuboの
+ピアIDを `ethers.id(ID)` でハッシュした `ipfsScope` を使う。
+`middleware.ts` には `10.203.92.63:5001` の値を既定値として設定している。
+別のKuboを使う場合は、デプロイ前に同ファイルの値を変更する。
+
+```bash
+# 両方をまとめてデプロイ
+npx hardhat ignition deploy ignition/modules/middleware.ts --network besu
+
+# 管理版だけをデプロイ
+npx hardhat ignition deploy ignition/modules/managedMiddleware.ts --network besu
+```
+
+Ignitionの出力で、直接操作版は `MiddlewareModule#Middleware`、
+補償付きの管理版は `ManagedMiddlewareModule#ManagedMiddleware` と表示される。
+補償を使うフロントエンドには後者のアドレスを設定する。
+
+```bash
+npx hardhat test test/DatabaseTransaction.ts test/databaseTransaction.test.ts
+```

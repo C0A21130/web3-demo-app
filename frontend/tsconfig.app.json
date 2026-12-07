@@ -27,5 +27,5 @@
     "resolveJsonModule": true,
     "esModuleInterop": true,
   },
-  "include": ["src"]
+  "include": ["src", "../middleware"]
 }

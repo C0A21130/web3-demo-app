@@ -101,7 +101,8 @@ const Gift = () => {
       const tx = await putToken(params);
       await delay(3000);
       const tokenId = tx.logs[0].args[2];
-      await transferToken(wallet, contractAddress, address, tokenId);
+      const transferred = await transferToken(wallet, contractAddress, address, tokenId);
+      if (!transferred) throw new Error("NFTの転送が拒否されました。");
       await setPresentStatus("感謝を送信完了");
     } catch (error) {
       console.error("Error presenting token:", error);
