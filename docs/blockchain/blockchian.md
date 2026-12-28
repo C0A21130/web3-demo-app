@@ -225,6 +225,16 @@ geth --datadir data init data/genesis.json
 ## ブロックチェーンの起動
 
 [run.sh](./run.sh)を用いて起動させる。
+
+監視用InfluxDBの接続先と、セットアップ時に作成した監視用ユーザーを設定する。
+パスワードは環境変数で渡す。
+
+```bash
+export INFLUXDB_URL=http://localhost:8086
+export INFLUXDB_USERNAME=geth
+read -rsp 'InfluxDB password: ' INFLUXDB_PASSWORD; echo
+export INFLUXDB_PASSWORD
+```
 利用する場合はノード番号の`node`変数を書き換えてから利用する。
 
 ```bash
@@ -268,7 +278,7 @@ nohup geth --datadir data --networkid 1337 --nodiscover --verbosity 5 --syncmode
 | --metrics.influxdb.tags | メトリクスデータを分類・フィルタリングするためのタグを追加 |
 
 ```bash
-nohup geth --datadir data --networkid 1337 --nodiscover --verbosity 5 --syncmode full --istanbul.blockperiod 5 --mine --miner.threads 1 --miner.gasprice 0 --emitcheckpoints --http --http.addr 0.0.0.0 --http.port 22000 --http.corsdomain "*" --http.vhosts "*" --ws --ws.addr 0.0.0.0 --ws.port 32000 --ws.origins "*" --http.api admin,eth,debug,miner,net,txpool,personal,web3,istanbul --ws.api admin,eth,debug,miner,net,txpool,personal,web3,istanbul --unlock ${ADDRESS} --allow-insecure-unlock --password ./data/keystore/accountPassword --port 30300 --metrics --metrics.influxdb --metrics.influxdb.endpoint "http://10.203.92.92:8086" --metrics.influxdb.username "geth" --metrics.influxdb.password "password" --metrics.influxdb.tags "host=node-0" > geth.log &
+nohup geth --datadir data --networkid 1337 --nodiscover --verbosity 5 --syncmode full --istanbul.blockperiod 5 --mine --miner.threads 1 --miner.gasprice 0 --emitcheckpoints --http --http.addr 0.0.0.0 --http.port 22000 --http.corsdomain "*" --http.vhosts "*" --ws --ws.addr 0.0.0.0 --ws.port 32000 --ws.origins "*" --http.api admin,eth,debug,miner,net,txpool,personal,web3,istanbul --ws.api admin,eth,debug,miner,net,txpool,personal,web3,istanbul --unlock ${ADDRESS} --allow-insecure-unlock --password ./data/keystore/accountPassword --port 30300 --metrics --metrics.influxdb --metrics.influxdb.endpoint "$INFLUXDB_URL" --metrics.influxdb.username "$INFLUXDB_USERNAME" --metrics.influxdb.password "$INFLUXDB_PASSWORD" --metrics.influxdb.tags "host=node-0" > geth.log &
 ```
 
 ## Tips

@@ -10,7 +10,7 @@ services:
     environment:
       - DOCKER_INFLUXDB_INIT_MODE=setup
       - DOCKER_INFLUXDB_INIT_USERNAME=admin
-      - DOCKER_INFLUXDB_INIT_PASSWORD=password
+      - DOCKER_INFLUXDB_INIT_PASSWORD=${DOCKER_INFLUXDB_INIT_PASSWORD:?Set DOCKER_INFLUXDB_INIT_PASSWORD in docs/monitoring/.env}
       - DOCKER_INFLUXDB_INIT_ORG=organization
       - DOCKER_INFLUXDB_INIT_BUCKET=bucket
 
@@ -26,7 +26,7 @@ services:
       - influxdb
     environment:
       - GF_SERVER_ROOT_URL=http://localhost:8085
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:?Set GF_SECURITY_ADMIN_PASSWORD in docs/monitoring/.env}
 
   explorer:
     image: consensys/quorum-explorer:latest
@@ -35,7 +35,7 @@ services:
       - ./explorer/config.json:/app/config.json
       - ./explorer/.env.production:/app/.env.production
     ports:
-      - 25000:25000
+      - "127.0.0.1:25000:25000"
 
   prometheus:
     image: prom/prometheus

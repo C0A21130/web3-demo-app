@@ -1,8 +1,8 @@
 import { useContext, useEffect, useState } from 'react';
-import { formatEther } from 'ethers';
+import { formatEther, parseEther } from 'ethers';
 import { Flex, Group, Text, Paper, Container, Button, Alert } from '@mantine/core';
 import { IconWallet } from '@tabler/icons-react';
-import { rpcUrls, scoringEndpointUrl, rpcUrlIndexContext, contractAddress, credentialContractAddress, receiveAccountPrivateKey, walletContext } from '../App';
+import { rpcUrls, scoringEndpointUrl, rpcUrlIndexContext, contractAddress, credentialContractAddress, walletContext } from '../App';
 import MyCredential from '../components/credential/MyCredential';
 import MyTokenList from '../components/token/MyTokenList';
 import MyPolicy from '../components/scoring/MyPolicy';
@@ -36,11 +36,12 @@ const User = () => {
     if (wallet == undefined || receivedEthStatus != "ETHを受け取る") { return; }
     setReceivedEthStatus("ETHを受け取り中");
     try {
-      const result = await transferEther(receiveAccountPrivateKey, wallet, scoringEndpointUrl);
-      if (result === false) {
+      const balance = await wallet.provider?.getBalance(wallet.address);
+      if (!scoringEndpointUrl && balance !== undefined && balance > parseEther('0.1')) {
         setReceivedEthStatus("ETHの残高は十分です");
       } else {
-        setReceivedEthStatus("ETHを受け取り完了");
+        const result = await transferEther(wallet, scoringEndpointUrl, rpcUrls[rpcUrlIndex]);
+        setReceivedEthStatus(result ? "ETHを受け取り完了" : "ETHの受け取りに失敗");
       }
     } catch (error) {
       console.error("Error transferring ether:", error);

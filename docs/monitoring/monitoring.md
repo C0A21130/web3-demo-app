@@ -68,7 +68,7 @@ nvm use v22.14.0
 .
 ├── docker-compose.yml
 ├── explorer/ 
-│   ├── .env.production: 
+│   ├── .env.production.example: 環境設定の例
 │   └── config.json: 接続先のブロックチェーンノード等の設定ファイル
 ├── grafana/
 └── influxdb2/
@@ -83,8 +83,22 @@ nvm use v22.14.0
 `explorer/config.json` の設定ファイルを接続先のブロックチェーンノードに変更する。
 変更例は本リポジトリの[config.json](./explorer/config.json)を参照する。
 
-`.env.production` の設定ファイルからアプリケーションを設定する。
-変更例は本リポジトリの[.env.production](./explorer/.env.production)を参照する。
+`docs/monitoring` で、[環境設定の例](./explorer/.env.production.example)をコピーする。
+
+```bash
+cp explorer/.env.production.example explorer/.env.production
+```
+
+認証を使う場合は `explorer/.env.production` の `DISABLE_AUTH` を `false` に変更し、
+`NEXTAUTH_SECRET` と使用する認証方式の設定を入力する。
+同じディレクトリの `.env` に、InfluxDBとGrafanaの初期管理者パスワードをそれぞれ設定する。
+
+```dotenv
+DOCKER_INFLUXDB_INIT_PASSWORD=
+GF_SECURITY_ADMIN_PASSWORD=
+```
+
+既存のデータボリュームを利用している場合は、各サービスで既存アカウントのパスワードを変更する。
 
 ブロックチェーンエクスプローラーを起動する
 
@@ -94,8 +108,8 @@ docker-compose up -d
 
 ### ノード状態監視システム
 
-まずInfluxDBとGrafanaのコンテナを起動するdocker-compose.ymlを作成する。
-作成例は本レポジトリの `blockchain/docker-compose.yml` を参考にする。
+InfluxDBとGrafanaにはこのディレクトリの [docker-compose.yml](./docker-compose.yml) を使う。
+起動前に、前節の手順で `.env` に初期管理者パスワードを設定する。
 
 コンテナを起動する。
 ```bash

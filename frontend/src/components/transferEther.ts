@@ -1,19 +1,17 @@
-import { ethers, Wallet, HDNodeWallet, parseEther } from 'ethers';
+import { ethers, Wallet, HDNodeWallet, JsonRpcProvider, parseEther } from 'ethers';
 
 /**
- * 指定したウォレットから別のウォレットへEtherを送金する関数
- * @param privateKey 送金元のウォレットのプライベートキー
+ * FaucetまたはローカルのHardhatノードからEtherを送金する関数
  * @param toWallet 送金先のウォレット
  */
-const transferEther = async (privateKey: string, toWallet: Wallet | HDNodeWallet, endpointURL: string): Promise<boolean> => {
+const transferEther = async (toWallet: Wallet | HDNodeWallet, endpointURL: string, rpcUrl: string): Promise<boolean> => {
   // 送金先アドレスの検証
   if (!ethers.isAddress(toWallet.address)) {
     console.error('Invalid recipient address:', toWallet.address);
     return false;
   }
 
-  // プライベートキーが空の場合はFaucetから入金する
-  if (privateKey === '') {
+  if (endpointURL) {
     try {
       const response = await fetch(`${endpointURL}/faucet?address=${toWallet.address}`, {
         method: 'GET',
@@ -32,29 +30,23 @@ const transferEther = async (privateKey: string, toWallet: Wallet | HDNodeWallet
     }
   }
 
-  // 送金元ウォレットの作成と接続確認
   const provider = toWallet.provider;
-  const fromWallet = new Wallet(privateKey).connect(provider);
-  if (!provider) {
-    console.error('Provider is not set for the sender wallet');
+  const host = new URL(rpcUrl).hostname;
+  if (!(provider instanceof JsonRpcProvider) || !['localhost', '127.0.0.1', '[::1]'].includes(host)) {
     return false;
   }
 
-  // 残高の取得と0.2ETH以下であることの確認
-  const balance = await provider.getBalance(toWallet.address);
-  if ((balance + parseEther('0.1')) > parseEther('0.2')) {
-    console.error('Insufficient balance in the recipient wallet:', toWallet.address);
-    return false;
-  }
-
-  // 送金処理
   try {
-    const tx = {
-      to: toWallet.address,
-      value: parseEther('0.1')
+    const { chainId } = await provider.getNetwork();
+    const value = parseEther('0.1');
+    const balance = await provider.getBalance(toWallet.address);
+    if (chainId !== 31337n || balance + value > parseEther('0.2')) {
+      return false;
     }
-    const txReceipt = await fromWallet.sendTransaction(tx);
-    await txReceipt.wait()
+
+    const sender = await provider.getSigner(0);
+    const transaction = await sender.sendTransaction({ to: toWallet.address, value });
+    await transaction.wait();
     return true;
   } catch (error) {
     console.error('Error sending transaction:', error);

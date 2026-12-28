@@ -71,20 +71,34 @@ frontend
 
 ## 利用方法
 
+使用する主なバージョンは以下のとおりである。
+
+- Node.js：`24.13.0`（[.nvmrc](../.nvmrc)）
+- React：`19.2.4`、Vite：`7.3.1`、TypeScript：`5.9.3`
+- ethers.js：`6.16.0`、kubo-rpc-client：`6.1.0`、Jest：`30.2.0`
+
+npmの依存関係は [package-lock.json](./package-lock.json) に記録している。
+
 ### フロントエンドサーバの起動方法
 
 新しいターミナルを開き、開発用のフロントエンドサーバーを起動する。
 コードが変更される度に変更が反映される。
+起動前に [セットアップ](../README.md#セットアップ) に従い、`frontend/.env.local` に接続先とコントラクトアドレスを設定する。
 
 ```bash
 cd frontend
+npm ci
 npm run dev
 ```
+
+`frontend/.env.local` を変更した場合は開発用サーバーを再起動する。
+ウォレット画面の「ETHを受け取る」は、ローカルのHardhatではノードの開発用アカウントを使用する。
+`VITE_SCORING_ENDPOINT_URL` を設定した場合は、指定したサービスのFaucetを使用する。
 
 ### テスト作成・実行
 
 テストコードは `frontend/test` 内に `.test.ts`の拡張子で作成する。
-JestとMocha, Chaiを活用してテストコードを作成する。
+Jestを活用してテストコードを作成する。
 
 書き方
 - it：一つのテストを記述する
@@ -121,7 +135,7 @@ npm run test
 ファイル名を指定することで、実行するテストコードを指定することも可能である。
 
 ```bash
-npm run test test/<ファイル名>.test.ts
+npm run test -- test/<ファイル名>.test.ts
 ```
 
 ### ビルドと本番環境へのデプロイ
@@ -134,6 +148,8 @@ npm run build
 ```
 
 HTML・CSS・JSファイルが一つにまとめられて `frontend/dist/index.html` に出力される。
+`VITE_` で始まる設定はビルド時に出力へ含まれる。接続先やコントラクトアドレスを変更した場合は再ビルドする。
+秘密鍵やAPIキーなどの認証情報は `VITE_` の設定に含めない。
 出力されたファイルを確認するには以下のコマンドを実行する。
 
 ```bash
@@ -155,7 +171,7 @@ IPFS_HOSTNAMEとCIDは自身の環境に合わせて変更する
     - 問題1: スマートコントラクトをデプロイするためのTypeScriptのソースコードを `contracts/ignition/modules/` 内に作成する。
     作成するコードは `contracts/ignition/modules/SsdlabToken.ts` のソースコードを参考にする。
     - 問題2: Hardhat Nodeによる仮想ブロックチェーンにスマートコントラクトをデプロイする。
-    contractディレクトリ内READMEの[Develop Smart Contract](../contracts/README.md#deploy-smart-contracts)を参考にする。
+    `contracts` ディレクトリ内READMEの[スマートコントラクトのデプロイ](../contracts/README.md#スマートコントラクトのデプロイ)を参考にする。
 - 課題2: スマートコントラクトをコントラクトアドレスから呼び出す
     - 問題1: スマートコントラクトをコントラクトアドレスを用いてNFTを発行するTypeScriptのコードを `frontend/src/components` に作成する。
     作成する関数は、トークンの所有者(とトークンID)を引数とし、NFT発行のスマートコントラクトを呼び出す。
@@ -265,3 +281,48 @@ IPFS_HOSTNAMEとCIDは自身の環境に合わせて変更する
     - [ethers.js Getting Started](https://docs.ethers.org/v6/getting-started/)
 - react, https://ja.react.dev/
 - mantine ui, https://ui.mantine.dev/
+
+### 管理NFT
+
+`/managed-nfts` を利用するには、ウォレットの接続先と同じネットワークに
+`contracts/ignition/modules/middleware.ts` を使って [Middleware をデプロイ](../contracts/README.md#middleware-と-managedmiddleware-のデプロイ)し、
+`frontend/.env.local` に発行されたアドレスを設定します。
+
+```dotenv
+VITE_MIDDLEWARE_ADDRESS=
+VITE_MANAGED_IPFS_RPC_URL=http://localhost:5001
+VITE_MANAGED_IPFS_GATEWAY=http://localhost:8080
+```
+
+ブラウザからKubo RPCとゲートウェイへアクセスできる環境で、フロントエンドを
+HTTPSまたはlocalhostで開いてください。送信記録は同じブラウザのローカルストレージに
+保存されます。削除後に表示されるUnpin保留のCIDは、共有参照の確認後に解除します。
+
+CID参照管理を使うには、新しいABIに対応したMiddlewareをデプロイします。
+更新・削除はNFTのバージョンをチェーン上で再検証します。Unpin保留欄には、
+このコントラクトに登録されたメタデータ・画像CIDの現在参照数と履歴参照数が表示されます。
+更新前のバージョンは保持対象として数えます。参照数がゼロでもUnpinは自動実行しません。
+
+### Besuで予約する管理NFT
+
+DApps内での待機・排他と、Besuに記録した状態を使う補償を検証する場合は
+`contracts/ignition/modules/managedMiddleware.ts` で `ManagedMiddleware` をデプロイします。
+`ManagedMiddlewareModule.ipfsScope` は、使用するKuboの `/api/v0/id` が返す `ID` を文字列として
+`ethers.id(ID)` でハッシュした値です。[デプロイ手順](../contracts/README.md#middleware-と-managedmiddleware-のデプロイ)に従い、接続先のKuboから `ignition/parameters.local.json` を作成します。
+
+```bash
+npx hardhat ignition deploy ignition/modules/managedMiddleware.ts --network besu --parameters ignition/parameters.local.json
+```
+
+フロントエンドの `VITE_MIDDLEWARE_ADDRESS`、`VITE_MANAGED_IPFS_RPC_URL`、
+`VITE_MANAGED_IPFS_GATEWAY` を設定します。アドレスにはデプロイ結果の `ManagedMiddlewareModule#ManagedMiddleware`、
+RPC URLには `ipfsScope` の作成に使ったKuboの接続先を指定します。共用Kuboでも利用できます。
+管理版は画像やメタデータのCIDを直接pinせず、このDApps専用のDAGルートを再帰pinします。
+自動補償で解除するのはこのルートのみです。既存の直接pinや別コントラクト用のルートは保持します。
+`VITE_MANAGED_IPFS_EXCLUSIVE` の設定は不要です。監視用データベースや共有ワーカーは使いません。
+従来の `Middleware` アドレスは保留方式で使えます。
+
+Kuboの解除応答が失われた場合は、古い解除要求がまだ実行中の可能性があるため、同じCIDの
+再登録を止めたまま画面に表示します。ブラウザの実行記録を失ってもBesu上の有効な要求を
+同じウォレットから参照できます。未保存の画像ファイル本体や、Kubo操作の応答を失った事実を
+チェーンだけから完全に復元することはできないため、確認できない操作は保留します。

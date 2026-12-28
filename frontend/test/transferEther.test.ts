@@ -6,12 +6,11 @@ import transferEther from '../src/components/transferEther';
 
 const rpcUrls = ['http://localhost:8545'];
 const scoringEndpointUrl: string | undefined = undefined;
-const ownerKey = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 describe('TransferEther', () => {
-    it('getWallet関数を利用して送金できることを確認する(ownerKeyあり)', async () => {
+    it('getWallet関数を利用して送金できることを確認する（ローカルのHardhat）', async () => {
 
         // ウォレットの作成
         const localStorage = localStorageMock;
@@ -21,7 +20,7 @@ describe('TransferEther', () => {
         }
 
         // 送金処理の実行
-        const result = await transferEther(ownerKey, wallet.wallet, "");
+        const result = await transferEther(wallet.wallet, "", rpcUrls[0]);
         await delay(500);
         expect(result).toBe(true);
 
@@ -34,7 +33,7 @@ describe('TransferEther', () => {
         expect(formatEther(balance)).toEqual("0.1");
     });
 
-    (scoringEndpointUrl ? it : it.skip)('getWallet関数を利用して送金できることを確認する(ownerKeyなし)', async () => {
+    (scoringEndpointUrl ? it : it.skip)('getWallet関数を利用して送金できることを確認する（Faucet）', async () => {
         // ウォレットの作成
         const localStorage = localStorageMock;
         const wallet = await getWallet(rpcUrls, localStorage);
@@ -43,7 +42,7 @@ describe('TransferEther', () => {
         }
 
         // 送金処理の実行
-        const result = await transferEther('', wallet.wallet, scoringEndpointUrl);
+        const result = await transferEther(wallet.wallet, scoringEndpointUrl, rpcUrls[0]);
         await delay(500);
         expect(result).toBe(true);
 

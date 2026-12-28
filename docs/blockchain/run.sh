@@ -65,8 +65,8 @@ nohup /usr/local/bin/geth --datadir "${dir}/data" \
     --http.api admin,eth,debug,miner,net,txpool,personal,web3,istanbul \
     --ws.api admin,eth,debug,miner,net,txpool,personal,web3,istanbul \
     --unlock ${ADDRESS} --allow-insecure-unlock --password "${dir}/data/keystore/accountPassword" --port 30300 \
-    --metrics --metrics.influxdb --metrics.influxdb.endpoint "http://10.203.92.92:8086" \
-    --metrics.influxdb.username "geth" --metrics.influxdb.password "password" --metrics.influxdb.tags "host=node-${node}" \
+    --metrics --metrics.influxdb --metrics.influxdb.endpoint "${INFLUXDB_URL:?Set INFLUXDB_URL}" \
+    --metrics.influxdb.username "${INFLUXDB_USERNAME:?Set INFLUXDB_USERNAME}" --metrics.influxdb.password "${INFLUXDB_PASSWORD:?Set INFLUXDB_PASSWORD}" --metrics.influxdb.tags "host=node-${node}" \
     > "${dir}/geth.log" 2>&1 &
 
 # check process for geth

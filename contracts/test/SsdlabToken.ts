@@ -11,6 +11,29 @@ async function deployFixture() {
 }
 
 describe("SsdlabToken Contract", function () {
+    it("NFT・権限管理・信用スコアの対応インターフェースを正しく返す", async function () {
+        const { SsdlabToken } = await deployFixture();
+        const ratingFunctions = [
+            "setOperator(address)", "rate(address,int8)",
+            "removeRating(address)", "ratingOf(address)",
+        ];
+        const ratingId = ethers.toBeHex(ratingFunctions.reduce(
+            (id, signature) => id ^ BigInt(ethers.id(signature).slice(0, 10)), 0n,
+        ), 4);
+
+        for (const interfaceId of [
+            "0x01ffc9a7", // ERC165
+            "0x80ac58cd", // ERC721
+            "0x5b5e139f", // ERC721Metadata
+            "0x7965db0b", // AccessControl
+            ratingId, // IERC4974
+        ]) {
+            expect(await SsdlabToken.supportsInterface(interfaceId), interfaceId).to.equal(true);
+        }
+        expect(await SsdlabToken.supportsInterface("0xffffffff")).to.equal(false);
+        expect(await SsdlabToken.supportsInterface("0x12345678")).to.equal(false);
+    });
+
     it("NFTの発行", async function () {
         const { SsdlabToken, addr1, addr2 } = await deployFixture();
 

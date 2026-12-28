@@ -85,6 +85,12 @@ NFT交換システムでは最もシンプルなNFT交換を実現する。
 
 ## セットアップ
 
+使用する主なバージョンは以下のとおりである。
+
+- Node.js：`24.13.0`（[.nvmrc](./.nvmrc)）
+- Hardhat：`3.1.7`、Solidity：`0.8.28`（[スマートコントラクトのセットアップ](./contracts/README.md#セットアップ)）
+- React：`19.2.4`、Vite：`7.3.1`（[フロントエンドの利用方法](./frontend/README.md#利用方法)）
+
 **1. プロジェクトの初期化**
 
 以下にアプリケーションを仮想ブロックチェーンの環境で起動する方法について説明する。
@@ -98,38 +104,27 @@ NFT交換システムでは最もシンプルなNFT交換を実現する。
    source ~/.bashrc
    ```
 
-   バージョンは`.nvm`ファイルを参照して変更してください
-
-   ```bash
-   nvm install vX.Y.Z
-   ```
-
-   例)
-  
-   ```bash
-   nvm install v24.13.0
-   ```
-
-1. リポジトリをクローンし、nodeのバージョンを設定する。
+1. リポジトリをクローンし、`.nvmrc` に指定されたNode.jsのバージョンをインストールする。
 
    ```bash
    git clone https://github.com/C0A21130/web3-demo-app.git
    cd web3-demo-app
+   nvm install
    nvm use
    ```
 
-2. npmライブラリにおける必要な依存関係をインストールする。
+2. `package-lock.json` に記録された依存関係をインストールする。
 
    ```bash
    # For the contracts directory
    cd contracts
-   npm install
+   npm ci
    ```
 
    ```bash
    # For the frontend directory
    cd ../frontend
-   npm install
+   npm ci
    ```
 
 3. 仮想のブロックチェーンを起動する。
@@ -147,32 +142,28 @@ NFT交換システムでは最もシンプルなNFT交換を実現する。
    npx hardhat ignition deploy ignition/modules/localhost.ts --network localhost
    ```
 
-5. [App.tsx](/frontend/src/App.tsx) によるパラメータの設定
+5. `frontend/.env.local` によるパラメータの設定
 
-   各種エンドポイントやコントラクトアドレスを設定する
-   - `rpcUrls`: ブロックチェーンのRPC URL
-   - `scoringEndpointUrl`: 信用スコアリングシステムのURL
-   - `ipfsApiUrl`: IPFSのKubo RPC API(ポート番号は含まない)
-   - `contractAddress`:
-      - NFTのコントラクトアドレス
-      - デプロイ後表示されるコントラクトアドレスを設定する
-   - `credentialContractAddress`: 
-      - SBTのコントラクトアドレス
-      - デプロイ後表示されるコントラクトアドレスを設定する
-   - `receiveAccountPrivateKey`: 
-      - Hardhat node起動時に表示される秘密鍵の設定
-      - Hardhatを利用しない場合は指定せず信用スコアリングシステムの送金プログラムを利用する
+   デプロイ後に表示されるNFTとSBTのコントラクトアドレスを設定する。
+   RPCやIPFSの接続先が異なる場合は、使用する環境のURLに変更する。
 
-   例)
-
-   ```typescript:App.tsx
-   export const rpcUrls = ["http://localhost:8545"];
-   export const scoringEndpointUrl: string = "";
-   export const ipfsApiUrl = "http://localhost";
-   export const contractAddress = "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512";
-   export const credentialContractAddress = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
-   export const receiveAccountPrivateKey = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+   ```dotenv
+   VITE_RPC_URLS=http://localhost:8545
+   VITE_IPFS_API_URL=http://localhost
+   VITE_NFT_CONTRACT_ADDRESS=
+   VITE_CREDENTIAL_CONTRACT_ADDRESS=
+   VITE_SCORING_ENDPOINT_URL=
    ```
+
+   - `VITE_RPC_URLS` はブロックチェーンのRPC URL。複数指定する場合はカンマで区切る。
+   - `VITE_IPFS_API_URL` はKuboのホストURL。アプリがポートを付けるため、ポート番号は含めない。
+   - `VITE_NFT_CONTRACT_ADDRESS` と `VITE_CREDENTIAL_CONTRACT_ADDRESS` には、デプロイ結果の `SsdlabToken` と `MemberSbtDemo` のアドレスをそれぞれ設定する。
+   - 外部のFaucetや信用スコアリングシステムを使う場合は、`VITE_SCORING_ENDPOINT_URL` にサービスのURLを設定する。
+
+   ローカルのHardhat（チェーンID `31337`）では、ウォレット画面の「ETHを受け取る」からノードの開発用アカウントで送金する。
+   BesuでFaucetを利用しない場合は、運用側のウォレットから画面に表示されたアドレスへ送金する。
+   `VITE_` で始まる設定はブラウザから参照できるため、秘密鍵や認証情報は記載しない。
+   画像付きNFTを発行する場合は、ブラウザから設定したKuboのRPC（既定ポート `5001`）とゲートウェイ（既定ポート `8080`）に接続できることを確認する。
 
 6. 別のターミナルを開いて、フロントエンドのサーバーを起動する。
    ブラウザで[http://localhost:5173](http://localhost:5173)を開いてアプリケーションを利用する
@@ -182,9 +173,16 @@ NFT交換システムでは最もシンプルなNFT交換を実現する。
    npm run dev
    ```
 
-※もし秘密鍵やユーザー名を確認・初期化する場合は、LocalStorageを消去する。
+※このブラウザで作成したデモ用ウォレットを初期化する場合は、LocalStorageを消去する。
+消去すると保存済みの秘密鍵が削除され、次回アクセス時に別のウォレットが作成される。
 ブラウザの開発者ツール(F12)を開き、Applicationタブを開きClear ALLをクリックする。
 ![Clear Secret Key](/docs/images/clear.png)
+
+### Besu プライベートネットワークでの実行
+
+- デプロイ先のRPC URLとデプロイ用アカウントは、[コントラクトのセットアップ](./contracts/README.md#besu-プライベートネットワークへの接続)に従って設定する。
+- デプロイ結果のアドレスとBesuのRPC URLを `frontend/.env.local` に設定する。
+- 管理NFTを利用する場合は、[管理NFTの設定](./frontend/README.md#besuで予約する管理nft)に従い、MiddlewareのアドレスとKuboの接続先を設定する。
 
 ## CI/CD
 

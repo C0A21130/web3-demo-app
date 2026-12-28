@@ -45,10 +45,27 @@ export const fetchCredential = async (
             throw new Error(`Failed to create event filter: ${filterError.message || 'Unknown error'}`);
         }
 
-        // イベントログを取得（全ブロック範囲）
-        let events;
+        // Besu の RPC 範囲制限に合わせて分割取得する。
+        const events: (ethers.EventLog | ethers.Log)[] = [];
         try {
-            events = await contract.queryFilter(filter, 0, 'latest');
+            const latestBlock = await provider.getBlockNumber();
+            let blockRange = 1000;
+            for (let fromBlock = 0; fromBlock <= latestBlock;) {
+                const toBlock = Math.min(fromBlock + blockRange - 1, latestBlock);
+                try {
+                    events.push(...await contract.queryFilter(filter, fromBlock, toBlock));
+                    fromBlock = toBlock + 1;
+                } catch (error: any) {
+                    const rpcError = error.error ?? error.info?.error ?? error;
+                    const message = String(rpcError.message ?? error.message ?? '');
+                    if (blockRange > 1 && (rpcError.code === -32005 ||
+                        /range.*limit|query returned more than/i.test(message))) {
+                        blockRange = Math.max(1, Math.floor(blockRange / 2));
+                        continue;
+                    }
+                    throw error;
+                }
+            }
         } catch (queryError: any) {
             if (queryError.message?.includes('query returned more than')) {
                 throw new Error('Too many events. Please use a smaller block range or contact support.');
